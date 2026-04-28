@@ -1,0 +1,23 @@
+{
+    "coins": 50400,
+    "hunger": 76.30000000000007,
+    "energy": 88,
+    "buildings": 59,
+    "skin": "🚀",
+    "inventory": {
+        "burger": 0,
+        "energy_drink": 2
+    },
+    "unlocked_skins": [
+        "🐱",
+        "🐥",
+        "🤖",
+        "🦊",
+        "🐲",
+        "👽",
+        "🚀",
+        "🧿"
+    ],
+    "last_passive_collect": 1777039142.5702403,
+    "quests": []
+}

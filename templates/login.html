@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="icon" href="{{ url_for('static', filename='zuzuz.jpg') }}" type="image/jpeg">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title> PETS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --p: #ff007a;
+            --c: #00f3ff;
+            --g: #00ff88;
+            --bg: #060609;
+            --card: #0e0e16;
+            --border: #1e1e2e;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg);
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* Animated grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            animation: gridMove 20s linear infinite;
+            pointer-events: none;
+        }
+        @keyframes gridMove { to { background-position: 40px 40px; } }
+
+        /* Glow orbs */
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.15;
+            pointer-events: none;
+            animation: float 8s ease-in-out infinite alternate;
+        }
+        .orb-1 { width: 400px; height: 400px; background: var(--p); top: -100px; left: -100px; animation-delay: 0s; }
+        .orb-2 { width: 300px; height: 300px; background: var(--c); bottom: -80px; right: -80px; animation-delay: 3s; }
+        @keyframes float { from { transform: translate(0, 0); } to { transform: translate(30px, 20px); } }
+
+        .panel {
+            position: relative;
+            width: 340px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px 32px;
+            box-shadow: 0 0 60px rgba(255, 0, 122, 0.07), 0 0 0 1px rgba(255,255,255,0.03);
+            animation: slideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Top accent line */
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 32px; right: 32px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--p), var(--c), transparent);
+            border-radius: 0 0 4px 4px;
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .logo-pet {
+            font-size: 56px;
+            display: block;
+            animation: petPulse 2s ease-in-out infinite;
+            filter: drop-shadow(0 0 20px rgba(255, 0, 122, 0.5));
+        }
+        @keyframes petPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05) rotate(3deg); }
+        }
+        .logo-title {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 28px;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, var(--p), var(--c));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-top: 8px;
+        }
+        .logo-sub {
+            font-size: 9px;
+            color: #444;
+            letter-spacing: 3px;
+            margin-top: 4px;
+        }
+
+        .tab-row {
+            display: flex;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 3px;
+            margin-bottom: 24px;
+        }
+        .tab {
+            flex: 1;
+            padding: 9px;
+            text-align: center;
+            font-size: 11px;
+            font-family: 'Space Mono', monospace;
+            letter-spacing: 1.5px;
+            color: #555;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.25s;
+            border: none;
+            background: none;
+        }
+        .tab.active {
+            background: var(--p);
+            color: #fff;
+            box-shadow: 0 0 16px rgba(255, 0, 122, 0.4);
+        }
+
+        .field-wrap {
+            position: relative;
+            margin-bottom: 12px;
+        }
+        .field-label {
+            font-size: 9px;
+            letter-spacing: 2px;
+            color: #444;
+            margin-bottom: 6px;
+            display: block;
+        }
+        .field {
+            width: 100%;
+            padding: 13px 16px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--c);
+            font-family: 'Space Mono', monospace;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.25s, box-shadow 0.25s;
+        }
+        .field:focus {
+            border-color: var(--p);
+            box-shadow: 0 0 0 3px rgba(255, 0, 122, 0.1);
+        }
+        .field::placeholder { color: #333; }
+
+        .btn-main {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--p), #c4005c);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 15px;
+            letter-spacing: 3px;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: transform 0.15s, box-shadow 0.25s;
+            box-shadow: 0 4px 24px rgba(255, 0, 122, 0.3);
+        }
+        .btn-main:hover { box-shadow: 0 4px 32px rgba(255, 0, 122, 0.5); }
+        .btn-main:active { transform: scale(0.97); }
+        .btn-main:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .err-msg {
+            font-size: 11px;
+            color: var(--p);
+            text-align: center;
+            margin-top: 12px;
+            min-height: 16px;
+            letter-spacing: 0.5px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .err-msg.show { opacity: 1; }
+
+        .loader {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <audio id="bg-music" loop>
+    <source src="/static/zzzzz.mp3" type="audio/mpeg">
+</audio>
+
+<div id="music-ctrl" onclick="toggleMusic()" style="position: fixed; top: 20px; right: 20px; z-index: 100; cursor: pointer; font-size: 24px;">
+    🔇
+</div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <div class="panel">
+        <div class="logo">
+            <span class="logo-pet" id="logo-pet">🐒</span>
+            <div class="logo-title">PETS</div>
+            <div class="logo-sub">blondangels.ton</div>
+        </div>
+
+        <div class="tab-row">
+            <button class="tab active" id="tab-login" onclick="setMode('login')">ВОЙТИ</button>
+            <button class="tab" id="tab-reg" onclick="setMode('reg')">СОЗДАТЬ</button>
+        </div>
+
+        <div class="field-wrap">
+            <span class="field-label">ЛОГИН</span>
+            <input class="field" id="u" type="text" placeholder="your_username" autocomplete="username" autocapitalize="none">
+        </div>
+        <div class="field-wrap">
+            <span class="field-label">ПАРОЛЬ</span>
+            <input class="field" id="p" type="password" placeholder="••••••••" autocomplete="current-password">
+        </div>
+
+        <button class="btn-main" id="go-btn" onclick="go()">ВОЙТИ</button>
+        <div class="err-msg" id="err"></div>
+    </div>
+
+    <script>
+        // Инициализация аудио и кнопки
+const music = document.getElementById('bg-music');
+const musicBtn = document.getElementById('music-ctrl');
+let isMusicPlaying = false;
+music.volume = 0.3; 
+
+// Функция ручного переключения (если игрок захочет выключить)
+function toggleMusic() {
+    if (music.paused) {
+        music.play().then(() => {
+            isMusicPlaying = true;
+            musicBtn.innerText = '🔊';
+        });
+    } else {
+        music.pause();
+        isMusicPlaying = false;
+        musicBtn.innerText = '🔇';
+    }
+}
+
+// Твой слушатель для запуска музыки «при первом тапе»
+document.addEventListener('click', () => {
+    if (music.paused && !isMusicPlaying) { 
+        music.play().then(() => {
+            isMusicPlaying = true;
+            musicBtn.innerText = '🔊';
+            console.log("Музыка запущена первым кликом!");
+        }).catch(e => {
+            console.log("Автоплей заблокирован:", e);
+        });
+    }
+}, { once: true });
+
+
+
+
+        const pets = ['🐱','🐶','🦩','🐸','🦖','🐰','🐒'];
+        let petIdx = 0;
+        setInterval(() => {
+            petIdx = (petIdx + 1) % pets.length;
+            document.getElementById('logo-pet').innerText = pets[petIdx];
+        }, 2000);
+
+        let mode = 'login';
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('tab-login').classList.toggle('active', m === 'login');
+            document.getElementById('tab-reg').classList.toggle('active', m === 'reg');
+            document.getElementById('go-btn').innerText = m === 'login' ? 'ВОЙТИ' : 'СОЗДАТЬ';
+            showErr('');
+        }
+
+        function showErr(msg) {
+            const el = document.getElementById('err');
+            el.innerText = msg;
+            el.classList.toggle('show', !!msg);
+        }
+
+        document.getElementById('p').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        document.getElementById('u').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('p').focus(); });
+
+        async function go() {
+            const username = document.getElementById('u').value.trim();
+            const password = document.getElementById('p').value;
+            if (!username || !password) { showErr('Заполните все поля'); return; }
+
+            const btn = document.getElementById('go-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loader"></span>' + (mode === 'login' ? 'ВХОД...' : 'СОЗДАНИЕ...');
+
+            try {
+                const r = await fetch(mode === 'login' ? '/api/login' : '/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await r.json();
+                if (r.ok) {
+                    location.reload();
+                } else {
+                    showErr(data.message || 'Ошибка');
+                    btn.disabled = false;
+                    btn.innerText = mode === 'login' ? 'ВОЙТИ' : 'СОЗДАТЬ';
+                }
+            } catch {
+                showErr('Нет соединения с сервером');
+                btn.disabled = false;
+                btn.innerText = mode === 'login' ? 'ВОЙТИ' : 'СОЗДАТЬ';
+            }
+        }
+    </script>
+</body>
+</html>

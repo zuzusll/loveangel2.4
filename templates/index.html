@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link rel="icon" href="{{ url_for('static', filename='zuzuz.jpg') }}" type="image/jpeg">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PETS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --p: #ff007a; --c: #00f3ff; --g: #00ff88; --bg: #050508; --card: #12121a; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; }
+        html, body { height: 100%; overflow: hidden; }
+        body { background: #000; color: #fff; margin: 0; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; }
+ 
+        .phone {
+            width: 100%; max-width: 430px; height: 100%; height: 100dvh;
+            background: var(--bg); position: relative; overflow: hidden;
+            display: flex; flex-direction: column;
+            border-left: 1px solid #1a1a2a; border-right: 1px solid #1a1a2a;
+        }
+        .phone::before {
+            content: ''; position: absolute; inset: 0; z-index: 200; pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.03) 3px, rgba(0,0,0,0.03) 4px);
+        }
+ 
+        /* HUD */
+        .hud {
+            padding: 14px 18px 10px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            z-index: 10; flex-shrink: 0;
+            background: linear-gradient(180deg, rgba(5,5,8,0.95) 60%, transparent);
+        }
+        .bar-group { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+        .bar-row { display: flex; align-items: center; gap: 6px; }
+        .bar-icon { font-size: 11px; width: 14px; text-align: center; }
+        .bar-bg { height: 5px; background: rgba(255,255,255,0.06); border-radius: 10px; width: 88px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+        .fill { height: 100%; border-radius: 10px; transition: width 0.5s ease; }
+        #sl-btn { background: none; border: none; font-size: 22px; cursor: pointer; padding: 0; opacity: 0.7; display: block; margin-bottom: 5px; }
+ 
+        .coins-area { text-align: right; }
+        #c-v { font-size: clamp(20px, 5vw, 26px); font-weight: 900; color: var(--g); font-family: 'Syne', sans-serif; text-shadow: 0 0 12px rgba(0,255,136,0.3); line-height: 1; }
+        .income-info { font-size: 10px; color: #555; margin-top: 2px; }
+        .logout-btn { background: none; border: none; color: #333; font-size: 9px; cursor: pointer; margin-top: 4px; letter-spacing: 1px; }
+ 
+        /* World */
+        .world { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; position: relative; overflow: hidden; min-height: 0; }
+        .stars { position: absolute; inset: 0; pointer-events: none; }
+        .star { position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%; opacity: 0; animation: twinkle var(--d,3s) var(--del,0s) infinite; }
+        @keyframes twinkle { 0%,100%{opacity:0} 50%{opacity:var(--op,0.4)} }
+ 
+        .city { height: 200px; display: flex; align-items: flex-end; gap: 8px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+        .city::-webkit-scrollbar { display: none; }
+        .tower {
+            width: 52px; background: linear-gradient(180deg,#16162a 0%,#06060e 100%);
+            border: 1px solid var(--c); border-bottom: none; border-radius: 5px 5px 0 0;
+            flex-shrink: 0; position: relative;
+            box-shadow: 0 0 12px rgba(0,243,255,0.12), inset 0 0 16px rgba(0,243,255,0.03);
+        }
+        .tower::after { content:''; display:block; width:100%; height:100%; background: radial-gradient(rgba(0,243,255,0.12) 1px,transparent 1px); background-size:8px 10px; border-radius:4px 4px 0 0; }
+        .tower-label { position:absolute; top:-13px; left:0; right:0; text-align:center; font-size:7px; color:var(--c); opacity:0.5; }
+        .tower-glow { position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--c); box-shadow:0 0 10px 3px rgba(0,243,255,0.4); }
+ 
+        .pet-wrap { text-align: center; margin-bottom: clamp(20px, 5vh, 40px); z-index: 5; flex-shrink: 0; }
+        #pet { font-size: clamp(72px, 18vw, 92px); cursor: pointer; display: inline-block; filter: drop-shadow(0 0 16px rgba(255,255,255,0.2)); transition: transform 0.08s; }
+        #pet:active { transform: scale(0.86) rotate(6deg); }
+ 
+        /* Dock */
+        .dock {
+            display: grid; grid-template-columns: repeat(5, 1fr);
+            padding: 10px 14px 14px; gap: 7px;
+            background: linear-gradient(0deg,#040407,#09090f);
+            border-top: 1px solid #141420; flex-shrink: 0;
+        }
+        .btn {
+            background: #121220; border: 1px solid #1e1e2e; color: #fff;
+            padding: 12px 0; border-radius: 14px; font-size: 20px;
+            cursor: pointer; transition: background 0.15s, transform 0.1s;
+        }
+        .btn:active { transform: scale(0.91); background: #1e1e30; }
+ 
+        /* ═══ MINI-GAME ══════════════════════════════════════════ */
+        #game-ovl {
+            position: absolute; inset: 0;
+            background: radial-gradient(ellipse at 50% 30%, #04040f 0%, #010108 100%);
+            z-index: 1000; display: none; flex-direction: column;
+            touch-action: none; overflow: hidden;
+        }
+ 
+        /* Moving star particles in game bg */
+        #game-ovl::before {
+            content: '';
+            position: absolute; inset: 0; pointer-events: none;
+            background-image:
+                radial-gradient(1px 1px at 20% 15%, rgba(0,243,255,0.4) 0%, transparent 100%),
+                radial-gradient(1px 1px at 60% 8%,  rgba(255,0,122,0.3) 0%, transparent 100%),
+                radial-gradient(1px 1px at 80% 25%, rgba(0,255,136,0.3) 0%, transparent 100%),
+                radial-gradient(1px 1px at 35% 40%, rgba(255,255,255,0.2) 0%, transparent 100%),
+                radial-gradient(1px 1px at 75% 55%, rgba(0,243,255,0.2) 0%, transparent 100%);
+            background-size: 100% 100%;
+        }
+ 
+        .g-hud {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px 10px; flex-shrink: 0; position: relative; z-index: 5;
+        }
+        .g-hud-left { display: flex; flex-direction: column; }
+        #g-score { font-size: clamp(28px,7vw,40px); font-weight: 900; color: var(--g); font-family: 'Syne', sans-serif; line-height: 1; text-shadow: 0 0 16px rgba(0,255,136,0.5); }
+        #g-mult { font-size: 11px; color: #444; letter-spacing: 1px; margin-top: 2px; transition: color 0.2s; }
+        #g-mult.active { color: var(--c); text-shadow: 0 0 8px var(--c); }
+        .g-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+        #g-timer {
+            font-size: 34px; font-weight: bold; color: #fff;
+            font-family: 'Syne', sans-serif; line-height: 1;
+            transition: color 0.3s;
+        }
+        #g-timer.urgent { color: var(--p); animation: urgentPulse 0.5s ease infinite alternate; }
+        @keyframes urgentPulse { to { text-shadow: 0 0 16px var(--p); } }
+        #g-timer-label { font-size: 8px; color: #333; letter-spacing: 2px; margin-top: 2px; }
+        #g-bar-wrap {
+            height: 4px; background: #0a0a16; margin: 0; border-radius: 0;
+            overflow: hidden; flex-shrink: 0; position: relative; z-index: 5;
+        }
+        #g-bar { height: 100%; background: linear-gradient(90deg, var(--p), var(--c), var(--g)); width: 100%; }
+ 
+        /* Combo badge */
+        #combo-badge {
+            position: absolute; top: 80px; right: 16px; z-index: 30;
+            background: linear-gradient(135deg, var(--c), var(--p));
+            color: #000; font-family: 'Syne', sans-serif; font-weight: 800;
+            font-size: 13px; padding: 5px 12px; border-radius: 20px;
+            display: none; letter-spacing: 1px;
+            animation: comboPop 0.25s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        @keyframes comboPop { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+ 
+        #game-area {
+            flex: 1; position: relative; overflow: hidden; min-height: 0;
+        }
+ 
+        /* Grid lines */
+        #game-area::before {
+            content: '';
+            position: absolute; inset: 0; pointer-events: none;
+            background-image: linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 25% 100%;
+        }
+ 
+        /* Player */
+        #player {
+            position: absolute;
+            font-size: clamp(52px, 13vw, 68px);
+            bottom: 40px;
+            transform: translateX(-50%);
+            line-height: 1; z-index: 10;
+            will-change: left;
+            filter: drop-shadow(0 0 8px rgba(255,255,255,0.3));
+        }
+        /* Catch zone glow under player */
+        #player-glow {
+            position: absolute; bottom: 28px; z-index: 9;
+            width: 80px; height: 24px;
+            background: radial-gradient(ellipse, rgba(0,255,136,0.25) 0%, transparent 70%);
+            transform: translateX(-50%);
+            transition: opacity 0.2s;
+            pointer-events: none;
+            will-change: left;
+        }
+ 
+        /* Coins — styled with CSS, not emoji, so they look identical on all devices */
+        .coin-obj {
+            position: absolute; transform: translateX(-50%);
+            z-index: 5; will-change: top; pointer-events: none;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 50%;
+        }
+        .coin-obj.normal {
+            width: 44px; height: 44px;
+            background: radial-gradient(circle at 35% 30%, #ffe066, #f0a800 60%, #b86000);
+            box-shadow: 0 0 10px rgba(240,168,0,0.5), inset 0 2px 4px rgba(255,255,200,0.4);
+            border: 2px solid rgba(255,220,80,0.5);
+        }
+        .coin-obj.normal::after {
+            content: '₮'; font-size: 18px; font-weight: 900;
+            color: rgba(120,60,0,0.8); font-family: 'Syne', sans-serif;
+        }
+        .coin-obj.gem {
+            width: 50px; height: 50px;
+            background: radial-gradient(circle at 35% 30%, #80ffff, #00c8ff 55%, #0050c8);
+            box-shadow: 0 0 16px rgba(0,200,255,0.6), inset 0 2px 6px rgba(200,255,255,0.5);
+            border: 2px solid rgba(100,220,255,0.6);
+            border-radius: 8px; transform: translateX(-50%) rotate(45deg);
+        }
+        .coin-obj.gem::after {
+            content: '◆'; font-size: 20px; color: rgba(0,50,150,0.7);
+            transform: rotate(-45deg); display: block;
+        }
+        .coin-obj.bomb {
+            width: 42px; height: 42px;
+            background: radial-gradient(circle at 35% 30%, #ff6060, #cc0000 60%, #600000);
+            box-shadow: 0 0 12px rgba(255,0,0,0.5), inset 0 2px 4px rgba(255,150,150,0.3);
+            border: 2px solid rgba(255,80,80,0.5);
+            animation: bombPulse 0.5s ease infinite alternate;
+        }
+        .coin-obj.bomb::after { content: '💣'; font-size: 20px; line-height: 1; }
+        @keyframes bombPulse { to { box-shadow: 0 0 20px rgba(255,0,0,0.8); } }
+ 
+        /* Trail effect on coins */
+        .coin-trail {
+            position: absolute; border-radius: 50%;
+            width: 8px; height: 8px;
+            background: rgba(240,168,0,0.3);
+            animation: trailFade 0.4s forwards;
+            pointer-events: none; z-index: 4;
+        }
+        @keyframes trailFade { to { opacity: 0; transform: scale(0); } }
+ 
+        /* Screen flash on collect */
+        #collect-flash {
+            position: absolute; inset: 0; z-index: 50;
+            pointer-events: none; opacity: 0;
+            background: radial-gradient(ellipse at 50% 80%, rgba(0,255,136,0.3), transparent 70%);
+            transition: opacity 0.15s;
+        }
+        #collect-flash.boom { opacity: 1; }
+ 
+        /* Bomb flash */
+        #bomb-flash {
+            position: absolute; inset: 0; z-index: 50;
+            pointer-events: none; opacity: 0;
+            background: rgba(255,0,0,0.25);
+            transition: opacity 0.15s;
+        }
+        #bomb-flash.boom { opacity: 1; }
+ 
+        /* Result overlay */
+        #game-result {
+            position: absolute; inset: 0; background: rgba(2,2,10,0.96);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 20; backdrop-filter: blur(4px);
+        }
+        .result-pet { font-size: 80px; animation: petBounce 0.6s ease infinite alternate; filter: drop-shadow(0 0 20px rgba(255,255,255,0.3)); }
+        @keyframes petBounce { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.1) translateY(-12px) rotate(4deg); } }
+        .result-label { font-size: 10px; color: #444; letter-spacing: 5px; margin-top: 18px; }
+        .result-amount { font-size: 50px; font-weight: 900; color: var(--g); font-family: 'Syne', sans-serif; text-shadow: 0 0 24px rgba(0,255,136,0.4); margin-top: 4px; line-height: 1; }
+        .result-breakdown { font-size: 11px; color: #555; margin-top: 8px; letter-spacing: 1px; }
+        .result-btn {
+            margin-top: 28px; padding: 20px 52px;
+            background: linear-gradient(135deg, var(--g), #00cc66);
+            border: none; border-radius: 20px;
+            font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; color: #000;
+            letter-spacing: 2px; cursor: pointer;
+            box-shadow: 0 8px 28px rgba(0,255,136,0.35);
+            transform: translateY(0); transition: transform 0.15s;
+        }
+        .result-btn:active { transform: translateY(2px) scale(0.97); }
+ 
+        /* Modals */
+        .modal {
+            position: absolute; inset: 0; background: rgba(5,5,8,0.97);
+            z-index: 100; display: none; padding: 44px 18px 20px; flex-direction: column;
+            animation: fadeIn 0.18s ease;
+        }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+        .modal h2 { font-family:'Syne',sans-serif; font-weight:800; margin-bottom:14px; font-size:20px; letter-spacing:2px; flex-shrink:0; }
+        .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch; }
+        .card { background:var(--card); border:1px solid #222; padding:14px 10px; border-radius:16px; text-align:center; cursor:pointer; transition:border-color 0.2s, transform 0.1s; }
+        .card:active { border-color:var(--p); transform:scale(0.96); }
+        .card-icon { font-size:26px; margin-bottom:5px; }
+        .card-name { font-size:11px; color:#aaa; }
+        .card-price { font-size:11px; color:var(--g); margin-top:3px; font-weight:bold; }
+ 
+        .leader-row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #0e0e16; }
+        .leader-left { display:flex; align-items:center; gap:10px; }
+        .leader-rank { font-size:11px; color:#444; width:24px; }
+        .leader-rank.top { color:var(--g); font-weight:bold; }
+        .leader-name { font-size:13px; color:#ccc; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .leader-coins { font-size:13px; font-weight:bold; color:var(--g); }
+        #l-list { overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch; }
+ 
+        .floating-text {
+            position: fixed; font-weight: 900; font-family:'Syne',sans-serif;
+            pointer-events: none; z-index: 9999; font-size: 17px;
+            animation: fUp 0.7s cubic-bezier(0.22,1,0.36,1) forwards;
+        }
+        @keyframes fUp { to { opacity:0; transform:translateY(-80px) scale(1.4); } }
+ 
+        #toast {
+            position: absolute; bottom: 88px; left: 50%; transform: translateX(-50%);
+            background: #16161e; border: 1px solid #2a2a3a; padding: 9px 18px;
+            border-radius: 20px; font-size: 12px; color: #bbb; white-space: nowrap;
+            z-index: 500; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+        }
+        #toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <audio id="bg-music" loop>
+   <source src="/static/zzzzz.mp3" type="audio/mpeg">
+</audio>
+
+<div id="music-ctrl" onclick="toggleMusic()" style="position: fixed; top: 20px; right: 20px; z-index: 100; cursor: pointer; font-size: 24px; filter: drop-shadow(0 0 5px var(--g));">
+    🔇
+</div>
+<div class="phone">
+    <div class="stars" id="stars"></div>
+ 
+    <!-- ═══ MINI-GAME ══════════════════════════════════════════ -->
+    <div id="game-ovl">
+        <div class="g-hud">
+            <div class="g-hud-left">
+                <div id="g-score">0 $</div>
+                <div id="g-mult">СКИН ×1</div>
+            </div>
+            <div class="g-right">
+                <div id="g-timer">15</div>
+                <div id="g-timer-label">СЕК</div>
+            </div>
+        </div>
+        <div id="g-bar-wrap"><div id="g-bar"></div></div>
+        <div id="combo-badge">COMBO ×2</div>
+ 
+        <div id="game-area">
+            <div id="collect-flash"></div>
+            <div id="bomb-flash"></div>
+            <div id="player-glow"></div>
+            <div id="player">🐱</div>
+        </div>
+ 
+        <div id="game-result">
+            <div class="result-pet" id="res-pet">🐱</div>
+            <div class="result-label">СОБРАНО</div>
+            <div class="result-amount" id="res-amount">0 $</div>
+            <div class="result-breakdown" id="res-breakdown"></div>
+            <button class="result-btn" onclick="closeGame()">ЗАБРАТЬ $</button>
+        </div>
+    </div>
+ 
+    <!-- ═══ HUD ═══════════════════════════════════════════════ -->
+    <div class="hud">
+        <div class="stats-left">
+            <button onclick="toggleSleep()" id="sl-btn">🌙</button>
+            <div class="bar-group">
+                <div class="bar-row">
+                    <span class="bar-icon">⚡</span>
+                    <div class="bar-bg"><div id="e-f" class="fill" style="background:var(--c);box-shadow:0 0 8px var(--c);width:100%"></div></div>
+                </div>
+                <div class="bar-row">
+                    <span class="bar-icon">🍖</span>
+                    <div class="bar-bg"><div id="h-f" class="fill" style="background:var(--p);box-shadow:0 0 8px var(--p);width:100%"></div></div>
+                </div>
+            </div>
+        </div>
+        <div class="coins-area">
+            <div id="c-v">0 $</div>
+            <div class="income-info" id="inc-d">+0/мин</div>
+            <button class="logout-btn" onclick="location.href='/api/logout'">▶ ВЫЙТИ</button>
+        </div>
+    </div>
+ 
+    <!-- ═══ WORLD ══════════════════════════════════════════════ -->
+    <div class="world" id="world-bg">
+        <div class="city" id="ct"></div>
+        <div class="pet-wrap"><div id="pet" onclick="tap(event)">🐱</div></div>
+    </div>
+ 
+    <!-- ═══ DOCK ═══════════════════════════════════════════════ -->
+    <div class="dock">
+        <button class="btn" onclick="op('k')">🍱</button>
+        <button class="btn" onclick="op('s')">🛒</button>
+        <button class="btn" onclick="startG()" style="color:var(--c)">🎮</button>
+        <button class="btn" onclick="op('sk')">🎭</button>
+        <button class="btn" onclick="loadLeaders()" style="color:var(--g)">🏆</button>
+    </div>
+ 
+    <div id="toast"></div>
+ 
+    <!-- ═══ MODALS ═════════════════════════════════════════════ -->
+    <div id="m-k" class="modal">
+        <h2>📦 Инвентарь</h2>
+        <div class="grid" id="inv-g"></div>
+        <button class="btn" onclick="cl()" style="background:var(--p);margin-top:14px;border-color:var(--p);flex-shrink:0">ЗАКРЫТЬ</button>
+    </div>
+    <div id="m-s" class="modal">
+        <h2>🛒 Магазин</h2>
+        <div class="grid">
+            <div class="card" onclick="buy('burger',150)"><div class="card-icon">🍔</div><div class="card-name">Бургер</div><div class="card-price">150 $</div></div>
+            <div class="card" onclick="buy('energy_drink',200)"><div class="card-icon">⚡</div><div class="card-name">Энергетик</div><div class="card-price">200 $</div></div>
+            <div class="card" onclick="buy('house',2500)"><div class="card-icon">🏢</div><div class="card-name">Башня<br><small style="color:#555">+100/мин</small></div><div class="card-price">2 500 $</div></div>
+        </div>
+        <button class="btn" onclick="cl()" style="background:var(--p);margin-top:14px;border-color:var(--p);flex-shrink:0">ЗАКРЫТЬ</button>
+    </div>
+    <div id="m-sk" class="modal">
+        <h2>🎭 Скины</h2>
+        <div class="grid" id="sk-g"></div>
+        <button class="btn" onclick="cl()" style="background:var(--p);margin-top:14px;border-color:var(--p);flex-shrink:0">ЗАКРЫТЬ</button>
+    </div>
+    <div id="m-l" class="modal">
+        <h2>🏆 Лидеры</h2>
+        <div id="l-list"></div>
+        <button class="btn" onclick="cl()" style="background:var(--p);margin-top:14px;border-color:var(--p);flex-shrink:0">ЗАКРЫТЬ</button>
+    </div>
+</div>
+ 
+<script>
+ // Инициализация аудио и кнопки
+const music = document.getElementById('bg-music');
+const musicBtn = document.getElementById('music-ctrl');
+let isMusicPlaying = false;
+music.volume = 0.3; 
+
+// Функция ручного переключения (если игрок захочет выключить)
+function toggleMusic() {
+    if (music.paused) {
+        music.play().then(() => {
+            isMusicPlaying = true;
+            musicBtn.innerText = '🔊';
+        });
+    } else {
+        music.pause();
+        isMusicPlaying = false;
+        musicBtn.innerText = '🔇';
+    }
+}
+
+// Твой слушатель для запуска музыки «при первом тапе»
+document.addEventListener('click', () => {
+    if (music.paused && !isMusicPlaying) { 
+        music.play().then(() => {
+            isMusicPlaying = true;
+            musicBtn.innerText = '🔊';
+            console.log("Музыка запущена первым кликом!");
+        }).catch(e => {
+            console.log("Автоплей заблокирован:", e);
+        });
+    }
+}, { once: true });
+// ════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════
+let s = {}, isSleep = false;
+const SKINS = {"🐱":1,"🐶":2,"🦩":5,"🐸":12,"🦖":30,"🐰":75,"🐒":150};
+ 
+// Stars
+(function(){
+    const el=document.getElementById('stars');
+    for(let i=0;i<35;i++){
+        const d=document.createElement('div'); d.className='star';
+        d.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*65}%;--d:${2+Math.random()*4}s;--del:${Math.random()*4}s;--op:${0.2+Math.random()*0.5}`;
+        el.appendChild(d);
+    }
+})();
+ 
+// ════════════════════════════════════════════════════════════
+// API
+// ════════════════════════════════════════════════════════════
+async function sync(){
+    try{
+        const r=await fetch('/api/get');
+        if(!r.ok){location.reload();return;}
+        s=await r.json(); upd();
+    }catch{setTimeout(sync,2000);}
+}
+async function save(){
+    try{ await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s)}); }
+    catch{}
+}
+ 
+// ════════════════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════════════════
+function upd(){
+    document.getElementById('c-v').innerText=Math.floor(s.coins).toLocaleString('ru')+' $';
+    document.getElementById('inc-d').innerText=`+${(s.income_per_min||0).toLocaleString('ru')}/мин`;
+    document.getElementById('e-f').style.width=Math.min(100,Math.max(0,s.energy))+'%';
+    document.getElementById('h-f').style.width=Math.min(100,Math.max(0,s.hunger))+'%';
+    document.getElementById('pet').innerText=s.skin;
+ 
+    // Towers
+    const ct=document.getElementById('ct'); ct.innerHTML='';
+    for(let i=0;i<s.buildings;i++){
+        const b=document.createElement('div'); b.className='tower';
+        b.style.height=(65+(i%6)*22)+'px';
+        b.innerHTML='<div class="tower-label">INCOME</div><div class="tower-glow"></div>';
+        ct.appendChild(b);
+    }
+    ct.scrollLeft=ct.scrollWidth;
+ 
+    // Skins
+    const skG=document.getElementById('sk-g'); skG.innerHTML='';
+    for(const[k,mult]of Object.entries(SKINS)){
+        const has=s.unlocked_skins.includes(k);
+        const price=Math.floor(5000*mult);
+        const active=s.skin===k;
+        skG.innerHTML+=`<div class="card" onclick="${has?`setS('${k}')`:`buyS('${k}',${price})`}"
+            style="${active?'border-color:var(--g);box-shadow:0 0 10px rgba(0,255,136,0.15)':''}">
+            <div class="card-icon">${k}</div>
+            <div class="card-name" style="color:var(--g);font-size:10px;">×${mult}</div>
+            <div class="card-price">${has?(active?'✓ АКТИВЕН':'ВЫБРАТЬ'):(price.toLocaleString('ru')+'$')}</div>
+        </div>`;
+    }
+ 
+    // Inventory
+    document.getElementById('inv-g').innerHTML=`
+        <div class="card" onclick="eat('burger')"><div class="card-icon">🍔</div><div class="card-name">Бургер</div><div class="card-price">${s.inventory.burger||0} шт</div></div>
+        <div class="card" onclick="eat('energy_drink')"><div class="card-icon">⚡</div><div class="card-name">Энергетик</div><div class="card-price">${s.inventory.energy_drink||0} шт</div></div>`;
+}
+ 
+// ════════════════════════════════════════════════════════════
+// ACTIONS
+// ════════════════════════════════════════════════════════════
+function tap(e){
+    if(isSleep){showToast('💤 Питомец спит');return;}
+    if(s.energy<=0){showToast('😴 Нужен энергетик!');return;}
+    const mult=SKINS[s.skin]||1, gain=Math.floor(25*mult);
+    s.coins+=gain; s.energy=Math.max(0,s.energy-0.5); s.hunger=Math.max(0,s.hunger-0.3);
+    const f=document.createElement('div'); f.className='floating-text';
+    f.innerText='+'+gain.toLocaleString('ru'); f.style.color='var(--g)';
+    f.style.left=(e.clientX-20)+'px'; f.style.top=(e.clientY-10)+'px';
+    document.body.appendChild(f); setTimeout(()=>f.remove(),700);
+    upd();
+}
+function buy(it,p){
+    if(s.coins<p){showToast('💸 Не хватает монет');return;}
+    s.coins-=p; if(it==='house')s.buildings++; else s.inventory[it]=(s.inventory[it]||0)+1;
+    showToast(it==='house'?'🏢 Башня куплена!':'✅ Куплено!'); upd(); save();
+}
+function buyS(id,p){
+    if(s.coins<p){showToast('💸 Не хватает монет');return;}
+    s.coins-=p; s.unlocked_skins.push(id); s.skin=id; showToast('🎭 Скин куплен!'); upd(); save();
+}
+function setS(id){s.skin=id; upd(); save(); cl();}
+function eat(it){
+    if(!(s.inventory[it]>0)){showToast('❌ Нет в инвентаре');return;}
+    s.inventory[it]--; if(it==='burger')s.hunger=100; else s.energy=100;
+    showToast(it==='burger'?'🍔 Ням-ням!':'⚡ Заряжено!'); upd(); save();
+}
+function toggleSleep(){
+    isSleep=!isSleep;
+    document.getElementById('world-bg').style.filter=isSleep?'brightness(0.2) saturate(0.2)':'none';
+    showToast(isSleep?'🌙 Питомец спит':'☀️ Питомец проснулся');
+}
+ 
+// ════════════════════════════════════════════════════════════
+// MINI-GAME  — DOM-based, no canvas
+// Coins are plain div elements moved with style.top in rAF.
+// This means emoji render perfectly on every platform/browser.
+// ════════════════════════════════════════════════════════════
+let gActive=false, gScore=0, gFinalReward=0;
+let gPlayerLeft=50, gTargetLeft=50;   // percent
+let gRaf=null, gSpawnTimer=null, gCountdown=null;
+let gCoins=[];    // [{el, xPct, yPx, speed, value, done}]
+let gSpawnDelay=900;
+ 
+function startG(){
+    if(s.energy<20){showToast('⚡ Нужно 20 энергии!');return;}
+ 
+    // Reset
+    gActive=true; gScore=0; gFinalReward=0;
+    gPlayerLeft=50; gTargetLeft=50;
+    gSpawnDelay=900; gCoins=[];
+ 
+    const area=document.getElementById('game-area');
+    const player=document.getElementById('player');
+    const result=document.getElementById('game-result');
+ 
+    // Clear leftover coins
+    area.querySelectorAll('.coin-obj').forEach(c=>c.remove());
+    result.style.display='none';
+    document.getElementById('game-ovl').style.display='flex';
+    document.getElementById('g-score').innerText='0 ₮';
+    player.innerText=s.skin;
+ 
+    // Timer bar
+    const bar=document.getElementById('g-bar');
+    bar.style.transition='none'; bar.style.width='100%';
+    // Force reflow then animate
+    bar.getBoundingClientRect();
+    bar.style.transition='width 15s linear'; bar.style.width='0%';
+ 
+    // Countdown display
+    let timeLeft=15;
+    document.getElementById('g-timer').innerText=timeLeft;
+    gCountdown=setInterval(()=>{
+        timeLeft--; document.getElementById('g-timer').innerText=timeLeft;
+        if(timeLeft<=0){clearInterval(gCountdown); endGame();}
+    },1000);
+ 
+    // Touch/mouse tracking
+    function onPointer(e){
+        if(!gActive)return;
+        const rect=area.getBoundingClientRect();
+        const cx=e.touches?e.touches[0].clientX:e.clientX;
+        gTargetLeft=Math.min(92,Math.max(8,((cx-rect.left)/rect.width)*100));
+    }
+    area.addEventListener('touchmove',onPointer,{passive:true});
+    area.addEventListener('mousemove',onPointer);
+    area._clean=()=>{
+        area.removeEventListener('touchmove',onPointer);
+        area.removeEventListener('mousemove',onPointer);
+    };
+ 
+    // Spawn loop
+    function scheduleSpawn(){
+        if(!gActive)return;
+        spawnCoin();
+        gSpawnDelay=Math.max(320,gSpawnDelay-18);
+        gSpawnTimer=setTimeout(scheduleSpawn,gSpawnDelay);
+    }
+    scheduleSpawn();
+ 
+    // Animation loop
+    const areaEl=area;
+    function loop(){
+        if(!gActive){return;}
+        gRaf=requestAnimationFrame(loop);
+ 
+        // Smooth player follow
+        gPlayerLeft+=(gTargetLeft-gPlayerLeft)*0.16;
+        player.style.left=gPlayerLeft+'%';
+ 
+        const areaH=areaEl.offsetHeight;
+        const areaW=areaEl.offsetWidth;
+        const playerPx=(gPlayerLeft/100)*areaW;
+        const catchTop=areaH-80;   // catch band top
+        const catchBot=areaH-20;   // catch band bottom
+ 
+        for(let i=gCoins.length-1;i>=0;i--){
+            const c=gCoins[i];
+            if(c.done)continue;
+            c.yPx+=c.speed;
+            c.el.style.top=c.yPx+'px';
+ 
+            const coinPx=(c.xPct/100)*areaW;
+ 
+            // Catch
+            if(c.yPx>=catchTop && c.yPx<=catchBot && Math.abs(coinPx-playerPx)<46){
+                c.done=true;
+                gScore+=c.value;
+                const mult=SKINS[s.skin]||1;
+                document.getElementById('g-score').innerText=Math.floor(gScore*mult).toLocaleString('ru')+' $';
+                // Collect animation then remove
+                c.el.style.transition='transform 0.25s, opacity 0.25s';
+                c.el.style.transform='translateX(-50%) scale(2.2)';
+                c.el.style.opacity='0';
+                setTimeout(()=>{if(c.el.parentNode)c.el.remove();},260);
+                // Floating gain text
+                flashGain(areaEl,coinPx,catchTop,c.value*(SKINS[s.skin]||1));
+                gCoins.splice(i,1);
+                continue;
+            }
+            // Off-screen
+            if(c.yPx>areaH+30){
+                c.done=true; if(c.el.parentNode)c.el.remove(); gCoins.splice(i,1);
+            }
+        }
+    }
+    gRaf=requestAnimationFrame(loop);
+}
+ 
+function spawnCoin(){
+    if(!gActive)return;
+    const area=document.getElementById('game-area');
+    const areaH=area.offsetHeight;
+    const isBig=Math.random()<0.12;
+    const el=document.createElement('div');
+    el.className='coin-obj'+(isBig?' big':'');
+    el.innerText=isBig?'💎':'💰';
+    el.style.fontSize=isBig?'40px':'32px';
+    const xPct=7+Math.random()*86;
+    el.style.left=xPct+'%';
+    el.style.top='-50px';
+    area.appendChild(el);
+    const speed=3.5+Math.random()*3+(isBig?1:0);
+    const value=isBig?500:100;
+    gCoins.push({el, xPct, yPx:-50, speed, value, done:false});
+}
+ 
+function flashGain(area, x, y, val){
+    const rect=area.getBoundingClientRect();
+    const f=document.createElement('div'); f.className='floating-text';
+    f.innerText='+'+Math.floor(val).toLocaleString('ru');
+    f.style.color=val>=500?'var(--c)':'var(--g)';
+    f.style.left=(rect.left+x-22)+'px';
+    f.style.top=(rect.top+y-10)+'px';
+    document.body.appendChild(f); setTimeout(()=>f.remove(),700);
+}
+ 
+function endGame(){
+    if(!gActive)return;
+    gActive=false;
+    cancelAnimationFrame(gRaf);
+    clearTimeout(gSpawnTimer);
+    clearInterval(gCountdown);
+    const area=document.getElementById('game-area');
+    if(area._clean){area._clean();delete area._clean;}
+ 
+    const mult=SKINS[s.skin]||1;
+    gFinalReward=Math.floor(gScore*mult);
+    document.getElementById('res-pet').innerText=s.skin;
+    document.getElementById('res-amount').innerText=gFinalReward.toLocaleString('ru')+' $';
+    document.getElementById('game-result').style.display='flex';
+}
+ 
+function closeGame(){
+    s.coins+=gFinalReward; s.energy=Math.max(0,s.energy-20);
+    document.getElementById('game-ovl').style.display='none';
+    document.getElementById('game-area').querySelectorAll('.coin-obj').forEach(c=>c.remove());
+    upd(); save();
+    showToast('🎮 +'+gFinalReward.toLocaleString('ru')+' $!');
+}
+ 
+// ════════════════════════════════════════════════════════════
+// LEADERBOARD
+// ════════════════════════════════════════════════════════════
+async function loadLeaders(){
+    op('l');
+    document.getElementById('l-list').innerHTML='<div style="color:#333;padding:30px;text-align:center">Загрузка...</div>';
+    try{
+        const r=await fetch('/api/leaderboard');
+        if(!r.ok)throw new Error();
+        const list=await r.json();
+        const medals=['🥇','🥈','🥉'];
+        document.getElementById('l-list').innerHTML=list.length
+            ?list.map((u,i)=>`<div class="leader-row">
+                <div class="leader-left">
+                    <span class="leader-rank ${i<3?'top':''}">${medals[i]||(i+1)}</span>
+                    <span style="font-size:20px">${u.skin}</span>
+                    <span class="leader-name">${u.username}</span>
+                </div>
+                <span class="leader-coins">${Math.floor(u.coins).toLocaleString('ru')} $</span>
+              </div>`).join('')
+            :'<div style="color:#444;padding:30px;text-align:center">Пока никого нет</div>';
+    }catch{
+        document.getElementById('l-list').innerHTML='<div style="color:var(--p);padding:30px;text-align:center">Ошибка</div>';
+    }
+}
+ 
+// ════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════
+function op(id){document.getElementById('m-'+id).style.display='flex';}
+function cl(){document.querySelectorAll('.modal').forEach(m=>m.style.display='none');}
+ 
+let _tT;
+function showToast(msg){
+    const t=document.getElementById('toast');
+    t.innerText=msg; t.classList.add('show');
+    clearTimeout(_tT); _tT=setTimeout(()=>t.classList.remove('show'),2200);
+}
+ 
+// ════════════════════════════════════════════════════════════
+// BACKGROUND TIMERS
+// ════════════════════════════════════════════════════════════
+setInterval(()=>{
+    if(isSleep)s.energy=Math.min(100,s.energy+5);
+    s.hunger=Math.max(0,s.hunger-0.4);
+    if(s.hunger<15&&!isSleep)showToast('🍖 Покорми питомца!');
+    upd();
+},3000);
+ 
+setInterval(save,15000);
+sync();
+</script>
+</body>
+</html>
