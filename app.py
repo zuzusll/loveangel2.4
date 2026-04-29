@@ -1,47 +1,50 @@
 from flask import Flask, render_template, request, jsonify, session, redirect
 from werkzeug.security import generate_password_hash, check_password_hash
-import sqlite3, time, json
+import os, time, json, psycopg2
+from psycopg2.extras import RealDictCursor
 from datetime import timedelta
+from functools import wraps
 
 app = Flask(__name__)
 app.secret_key = 'zuzu_neon_secret_2026'
 app.permanent_session_lifetime = timedelta(days=7)
 
-DB_NAME = 'game.db'
+# Берем ссылку на базу из переменных окружения Render
+DATABASE_URL = os.environ.get('DATABASE_URL')
+
 SKIN_MULTIPLIERS = {"🐱": 1, "🐶": 2, "🦩": 5, "🐸": 12, "🦖": 30, "🐰": 75, "🐒": 150}
-ADMIN_PASSWORD = '1234'
+ADMIN_PASSWORD = '1234' #
 
-
-def get_db():
-    conn = sqlite3.connect(DB_NAME)
-    conn.row_factory = sqlite3.Row
+def get_db_connection():
+    # Подключение к PostgreSQL с использованием RealDictCursor, 
+    # чтобы строки из базы работали как словари (как было в SQLite)
+    conn = psycopg2.connect(DATABASE_URL, sslmode='require', cursor_factory=RealDictCursor)
     return conn
 
-
 def init_db():
-    with get_db() as conn:
-        conn.execute('''CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conn = get_db_connection()
+    with conn.cursor() as cur:
+        # В PostgreSQL вместо AUTOINCREMENT используется SERIAL
+        cur.execute('''CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
             username TEXT UNIQUE,
             password TEXT,
-            coins REAL DEFAULT 1000,
-            hunger REAL DEFAULT 100,
-            energy REAL DEFAULT 100,
+            coins DOUBLE PRECISION DEFAULT 1000,
+            hunger DOUBLE PRECISION DEFAULT 100,
+            energy DOUBLE PRECISION DEFAULT 100,
             buildings INTEGER DEFAULT 1,
-            skin TEXT DEFAULT "🐱",
+            skin TEXT DEFAULT '🐱',
             inventory TEXT DEFAULT '{"energy_drink": 2, "burger": 2}',
             unlocked_skins TEXT DEFAULT '["🐱"]',
-            last_passive_collect REAL
+            last_passive_collect DOUBLE PRECISION
         )''')
         conn.commit()
+    conn.close()
 
-
+# Запускаем создание таблицы при старте
 init_db()
 
-
 def uid_required(f):
-    """Decorator: returns 403 if not logged in."""
-    from functools import wraps
     @wraps(f)
     def decorated(*args, **kwargs):
         if 'user_id' not in session:
@@ -49,19 +52,15 @@ def uid_required(f):
         return f(*args, **kwargs)
     return decorated
 
-
 @app.route('/')
 def index():
     if 'user_id' not in session:
         return render_template('login.html')
     return render_template('index.html')
 
-
 @app.route('/admin')
 def admin_page():
-    # Admin page is public by design (protected by password at API level)
     return render_template('admin.html')
-
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 
@@ -70,40 +69,44 @@ def register():
     data = request.json
     if not data or not data.get('username') or not data.get('password'):
         return jsonify({"status": "error", "message": "Заполните все поля"}), 400
+    
     h_pass = generate_password_hash(data['password'])
     try:
-        with get_db() as conn:
-            conn.execute(
-                'INSERT INTO users (username, password, last_passive_collect) VALUES (?, ?, ?)',
+        conn = get_db_connection()
+        with conn.cursor() as cur:
+            # Используем %s вместо ? для PostgreSQL
+            cur.execute(
+                'INSERT INTO users (username, password, last_passive_collect) VALUES (%s, %s, %s)',
                 (data['username'].strip(), h_pass, time.time())
             )
             conn.commit()
+        conn.close()
         return jsonify({"status": "ok"})
     except Exception:
         return jsonify({"status": "error", "message": "Логин занят"}), 400
-
 
 @app.route('/api/login', methods=['POST'])
 def login():
     data = request.json
     if not data:
         return jsonify({"status": "error", "message": "Нет данных"}), 400
-    with get_db() as conn:
-        user = conn.execute(
-            'SELECT * FROM users WHERE username = ?', (data.get('username', ''),)
-        ).fetchone()
-        if user and check_password_hash(user['password'], data.get('password', '')):
-            session.permanent = True
-            session['user_id'] = user['id']
-            return jsonify({"status": "ok"})
-    return jsonify({"status": "error", "message": "Неверный логин или пароль"}), 401
+    
+    conn = get_db_connection()
+    with conn.cursor() as cur:
+        cur.execute('SELECT * FROM users WHERE username = %s', (data.get('username', ''),))
+        user = cur.fetchone()
+    conn.close()
 
+    if user and check_password_hash(user['password'], data.get('password', '')):
+        session.permanent = True
+        session['user_id'] = user['id']
+        return jsonify({"status": "ok"})
+    return jsonify({"status": "error", "message": "Неверный логин или пароль"}), 401
 
 @app.route('/api/logout')
 def logout():
     session.clear()
     return redirect('/')
-
 
 # ── Game data ─────────────────────────────────────────────────────────────────
 
@@ -112,44 +115,46 @@ def logout():
 def get_data():
     uid = session['user_id']
     now = time.time()
-    with get_db() as conn:
-        row = conn.execute('SELECT * FROM users WHERE id = ?', (uid,)).fetchone()
+    
+    conn = get_db_connection()
+    with conn.cursor() as cur:
+        cur.execute('SELECT * FROM users WHERE id = %s', (uid,))
+        row = cur.fetchone()
+        
         if not row:
+            conn.close()
             session.clear()
             return jsonify({"error": "user not found"}), 404
 
         user = dict(row)
-        user['inventory'] = json.loads(user['inventory'])
-        user['unlocked_skins'] = json.loads(user['unlocked_skins'])
+        # В PostgreSQL JSON часто хранится как строка, если мы не используем тип JSONB
+        user['inventory'] = json.loads(user['inventory']) if isinstance(user['inventory'], str) else user['inventory']
+        user['unlocked_skins'] = json.loads(user['unlocked_skins']) if isinstance(user['unlocked_skins'], str) else user['unlocked_skins']
 
         mult = SKIN_MULTIPLIERS.get(user['skin'], 1)
-
-        # Guard against NULL last_passive_collect (old rows or edge cases)
         last = user['last_passive_collect'] or now
         passed = now - last
         mins = int(passed // 60)
-
         income_per_min = user['buildings'] * 100 * mult
 
         if mins > 0:
             offline_money = mins * income_per_min
             user['coins'] += offline_money
-            conn.execute(
-                'UPDATE users SET coins = ?, last_passive_collect = ? WHERE id = ?',
+            cur.execute(
+                'UPDATE users SET coins = %s, last_passive_collect = %s WHERE id = %s',
                 (user['coins'], now, uid)
             )
             conn.commit()
         elif last == now:
-            # First call — just set the timer
-            conn.execute(
-                'UPDATE users SET last_passive_collect = ? WHERE id = ?',
+            cur.execute(
+                'UPDATE users SET last_passive_collect = %s WHERE id = %s',
                 (now, uid)
             )
             conn.commit()
 
         user['income_per_min'] = income_per_min
-        return jsonify(user)
-
+    conn.close()
+    return jsonify(user)
 
 @app.route('/api/save', methods=['POST'])
 @uid_required
@@ -157,10 +162,12 @@ def save():
     d = request.json
     if not d:
         return jsonify({"error": "no data"}), 400
-    with get_db() as conn:
-        conn.execute(
-            '''UPDATE users SET coins=?, hunger=?, energy=?, buildings=?, skin=?,
-               inventory=?, unlocked_skins=?, last_passive_collect=? WHERE id=?''',
+    
+    conn = get_db_connection()
+    with conn.cursor() as cur:
+        cur.execute(
+            '''UPDATE users SET coins=%s, hunger=%s, energy=%s, buildings=%s, skin=%s,
+               inventory=%s, unlocked_skins=%s, last_passive_collect=%s WHERE id=%s''',
             (
                 d['coins'], d['hunger'], d['energy'], d['buildings'], d['skin'],
                 json.dumps(d['inventory']), json.dumps(d['unlocked_skins']),
@@ -168,20 +175,19 @@ def save():
             )
         )
         conn.commit()
+    conn.close()
     return jsonify({"status": "ok"})
-
 
 # ── Leaderboard ───────────────────────────────────────────────────────────────
 
 @app.route('/api/leaderboard')
 def leaderboard():
-    """Top 20 players by coins."""
-    with get_db() as conn:
-        rows = conn.execute(
-            'SELECT username, skin, coins FROM users ORDER BY coins DESC LIMIT 20'
-        ).fetchall()
+    conn = get_db_connection()
+    with conn.cursor() as cur:
+        cur.execute('SELECT username, skin, coins FROM users ORDER BY coins DESC LIMIT 20')
+        rows = cur.fetchall()
+    conn.close()
     return jsonify([dict(r) for r in rows])
-
 
 # ── Admin ─────────────────────────────────────────────────────────────────────
 
@@ -194,46 +200,51 @@ def admin_master():
     uid = session.get('user_id')
     target_username = data.get('username')
 
-    with get_db() as conn:
-        # Allow targeting a specific user by username from the admin panel
+    conn = get_db_connection()
+    with conn.cursor() as cur:
         if target_username:
-            row = conn.execute(
-                'SELECT id FROM users WHERE username = ?', (target_username,)
-            ).fetchone()
+            cur.execute('SELECT id FROM users WHERE username = %s', (target_username,))
+            row = cur.fetchone()
             if row:
                 uid = row['id']
 
         if not uid:
+            conn.close()
             return jsonify({"status": "error", "message": "Пользователь не найден"}), 404
 
         action = data.get('action')
         if action == 'set_coins':
-            conn.execute('UPDATE users SET coins = ? WHERE id = ?', (float(data['value']), uid))
+            cur.execute('UPDATE users SET coins = %s WHERE id = %s', (float(data['value']), uid))
         elif action == 'unlock_all':
             all_s = json.dumps(list(SKIN_MULTIPLIERS.keys()))
-            conn.execute('UPDATE users SET unlocked_skins = ? WHERE id = ?', (all_s, uid))
+            cur.execute('UPDATE users SET unlocked_skins = %s WHERE id = %s', (all_s, uid))
         elif action == 'set_stats':
-            conn.execute('UPDATE users SET energy=100, hunger=100 WHERE id = ?', (uid,))
+            cur.execute('UPDATE users SET energy=100, hunger=100 WHERE id = %s', (uid,))
         elif action == 'set_buildings':
-            conn.execute('UPDATE users SET buildings = ? WHERE id = ?', (int(data['value']), uid))
+            cur.execute('UPDATE users SET buildings = %s WHERE id = %s', (int(data['value']), uid))
         else:
+            conn.close()
             return jsonify({"status": "error", "message": "Неизвестная команда"}), 400
 
         conn.commit()
+    conn.close()
     return jsonify({"status": "ok"})
-
 
 @app.route('/api/admin/users')
 def admin_users():
-    """List all users (password-gated via query param for simplicity)."""
     if request.args.get('password') != ADMIN_PASSWORD:
         return jsonify({"error": "denied"}), 403
-    with get_db() as conn:
-        rows = conn.execute(
+    
+    conn = get_db_connection()
+    with conn.cursor() as cur:
+        cur.execute(
             'SELECT id, username, skin, coins, buildings, energy, hunger FROM users ORDER BY coins DESC'
-        ).fetchall()
+        )
+        rows = cur.fetchall()
+    conn.close()
     return jsonify([dict(r) for r in rows])
 
-
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # На Render порт берется из переменной окружения
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host='0.0.0.0', port=port)
